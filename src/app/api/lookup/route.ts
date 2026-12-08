@@ -1,0 +1,26 @@
+import { NextRequest, NextResponse } from "next/server";
+import { refuseCrossSiteWrite } from "@/lib/csrf";
+import { lookupSelection } from "@/lib/lookup";
+
+export async function POST(request: NextRequest) {
+  const blocked = refuseCrossSiteWrite(request);
+  if (blocked) return blocked;
+
+  try {
+    const body = (await request.json()) as { text?: string };
+    const text = typeof body.text === "string" ? body.text : "";
+    if (!text.trim()) {
+      return NextResponse.json({ error: "النص فارغ" }, { status: 400 });
+    }
+    if (text.length > 800) {
+      return NextResponse.json(
+        { error: "النص طويل جداً — حدّد جملة أقصر" },
+        { status: 400 },
+      );
+    }
+    const result = await lookupSelection(text);
+    return NextResponse.json(result);
+  } catch {
+    return NextResponse.json({ error: "فشل التحليل" }, { status: 500 });
+  }
+}

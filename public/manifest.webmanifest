@@ -1,0 +1,19 @@
+{
+  "name": "مُبِين — أخبار عربية",
+  "short_name": "مُبِين",
+  "description": "أخبار عربية مع ترجمة وتعريف وتشكيل مجاني",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1c24",
+  "theme_color": "#0b1c24",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
