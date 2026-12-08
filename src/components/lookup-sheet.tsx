@@ -19,6 +19,7 @@ type Props = {
   result: LookupResult | null;
   loading: boolean;
   error: string | null;
+  showHarakat?: boolean;
 };
 
 export function LookupSheet({
@@ -28,7 +29,10 @@ export function LookupSheet({
   result,
   loading,
   error,
+  showHarakat = true,
 }: Props) {
+  const withHarakat = result?.showHarakat ?? showHarakat;
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -41,7 +45,9 @@ export function LookupSheet({
             {selection || "تحديد"}
           </SheetTitle>
           <SheetDescription className="text-sm text-muted-foreground">
-            ترجمة · تعريف · تشكيل بالحركات
+            {withHarakat
+              ? "ترجمة · تعريف · تشكيل بالحركات"
+              : "ترجمة · تعريف"}
           </SheetDescription>
         </SheetHeader>
 
@@ -61,24 +67,27 @@ export function LookupSheet({
 
           {result && !loading && (
             <>
-              <section className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <Badge variant="secondary" className="font-normal">
-                    بالحركات
-                  </Badge>
-                  <Sparkles className="size-4 text-[var(--accent-gold)]" />
-                </div>
-                <p className="rounded-2xl bg-[var(--ink)] px-4 py-4 text-center font-[family-name:var(--font-naskh)] text-2xl leading-loose text-[var(--paper)] tracking-wide">
-                  {result.harakat}
-                </p>
-                {result.sources.includes("تقدير تشكيلي") && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    التشكيل تقديري تعليمي — راجع القاموس عند الشك.
-                  </p>
-                )}
-              </section>
-
-              <Separator />
+              {withHarakat && result.harakat && (
+                <>
+                  <section className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <Badge variant="secondary" className="font-normal">
+                        بالحركات
+                      </Badge>
+                      <Sparkles className="size-4 text-[var(--accent-gold)]" />
+                    </div>
+                    <p className="rounded-2xl bg-[var(--ink)] px-4 py-4 text-center font-[family-name:var(--font-naskh)] text-2xl leading-loose text-[var(--paper)] tracking-wide">
+                      {result.harakat}
+                    </p>
+                    {result.sources.includes("تقدير تشكيلي") && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        التشكيل تقديري تعليمي — راجع القاموس عند الشك.
+                      </p>
+                    )}
+                  </section>
+                  <Separator />
+                </>
+              )}
 
               <section className="animate-in fade-in slide-in-from-bottom-2 duration-500">
                 <div className="mb-2 flex items-center justify-between gap-2">
@@ -87,7 +96,11 @@ export function LookupSheet({
                   </Badge>
                   <Languages className="size-4 text-[var(--accent-teal)]" />
                 </div>
-                <p className="text-base leading-relaxed text-[var(--ink)]" dir="ltr">
+                <p
+                  className="text-base leading-relaxed text-[var(--ink)]"
+                  dir="ltr"
+                  lang="en"
+                >
                   {result.translation}
                 </p>
               </section>
@@ -116,6 +129,7 @@ export function LookupSheet({
                     <p
                       className="mt-2 text-sm leading-relaxed text-muted-foreground"
                       dir="ltr"
+                      lang="en"
                     >
                       {result.definitionEn}
                     </p>

@@ -15,7 +15,48 @@ export type LookupResult = {
   pos?: string;
   sources: string[];
   isPhrase: boolean;
+  showHarakat: boolean;
 };
+
+export type LookupOptions = {
+  showHarakat?: boolean;
+};
+
+/** Reject “translations” that are still mostly Arabic (common MyMemory failure). */
+export function isUsableEnglish(text: string): boolean {
+  const t = text.trim();
+  if (!t || /MYMEMORY WARNING/i.test(t)) return false;
+  const arabic = (t.match(/[\u0600-\u06FF]/g) || []).length;
+  const latin = (t.match(/[A-Za-z]/g) || []).length;
+  if (latin < 2) return false;
+  if (arabic === 0) return true;
+  return latin >= arabic * 2;
+}
+
+async function translateGoogleFree(text: string): Promise<string | null> {
+  try {
+    const url = new URL("https://translate.googleapis.com/translate_a/single");
+    url.searchParams.set("client", "gtx");
+    url.searchParams.set("sl", "ar");
+    url.searchParams.set("tl", "en");
+    url.searchParams.set("dt", "t");
+    url.searchParams.set("q", text.slice(0, 450));
+    const res = await fetch(url.toString(), {
+      headers: { Accept: "*/*" },
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as unknown;
+    if (!Array.isArray(data) || !Array.isArray(data[0])) return null;
+    const joined = data[0]
+      .map((part) => (Array.isArray(part) ? String(part[0] ?? "") : ""))
+      .join("")
+      .trim();
+    return isUsableEnglish(joined) ? joined : null;
+  } catch {
+    return null;
+  }
+}
 
 async function translateMyMemory(text: string): Promise<string | null> {
   try {
@@ -29,14 +70,45 @@ async function translateMyMemory(text: string): Promise<string | null> {
     if (!res.ok) return null;
     const data = (await res.json()) as {
       responseData?: { translatedText?: string };
-      responseStatus?: number;
     };
     const t = data.responseData?.translatedText?.trim();
-    if (!t || /MYMEMORY WARNING/i.test(t)) return null;
+    if (!t || !isUsableEnglish(t)) return null;
     return t;
   } catch {
     return null;
   }
+}
+
+async function translateToEnglish(text: string): Promise<{
+  translation: string | null;
+  source?: string;
+}> {
+  const google = await translateGoogleFree(text);
+  if (google) return { translation: google, source: "Google Translate" };
+
+  const memory = await translateMyMemory(text);
+  if (memory) return { translation: memory, source: "MyMemory" };
+
+  return { translation: null };
+}
+
+function localPhraseTranslation(text: string): string | null {
+  const words = tokenizeArabicWords(text);
+  if (words.length === 0) return null;
+  const parts: string[] = [];
+  let hits = 0;
+  for (const w of words) {
+    const entry = lookupLocal(w);
+    if (entry?.definitionEn) {
+      hits += 1;
+      parts.push(entry.definitionEn.split(/[.;]/)[0].trim());
+    } else {
+      parts.push(stripHarakat(w));
+    }
+  }
+  if (hits === 0) return null;
+  const joined = parts.join(" · ");
+  return isUsableEnglish(joined) ? joined : null;
 }
 
 async function wiktionaryHarakatAndDef(
@@ -73,7 +145,6 @@ async function wiktionaryHarakatAndDef(
     if (!page || page.missing != null || !page.extract) return null;
 
     const extract = page.extract.replace(/\n+/g, " ").trim();
-    // Prefer a vocalized form if the title or extract starts with harakat-bearing Arabic
     const vocalMatch = extract.match(
       /[\u0600-\u06FF][\u0600-\u06FF\u064B-\u065F\u0670]{2,}/,
     );
@@ -93,10 +164,8 @@ async function wiktionaryHarakatAndDef(
   }
 }
 
-/** Lightweight free vocalization: dictionary → Wiktionary → soft heuristic. */
 function heuristicHarakat(word: string): string {
   const w = stripHarakat(word);
-  // Soft educational heuristic — not linguistic truth; labeled in UI as تقدير
   if (w.length <= 1) return w;
   const chars = [...w];
   const out: string[] = [];
@@ -120,23 +189,27 @@ function heuristicHarakat(word: string): string {
       out.push("ِ");
       continue;
     }
-    // default fatha between consonants — learning aid only
     out.push("َ");
   }
   return out.join("");
 }
 
-export async function lookupSelection(raw: string): Promise<LookupResult> {
+export async function lookupSelection(
+  raw: string,
+  options: LookupOptions = {},
+): Promise<LookupResult> {
+  const showHarakat = options.showHarakat !== false;
   const query = raw.replace(/\s+/g, " ").trim();
   if (!query || !hasArabic(query)) {
     return {
       query,
       translation: "",
       harakat: query,
-      definitionAr: "حدّد نصاً عربياً للترجمة والتعريف والتشكيل.",
-      definitionEn: "Select Arabic text to translate, define, and vocalize.",
+      definitionAr: "حدّد نصاً عربياً للترجمة والتعريف.",
+      definitionEn: "Select Arabic text to translate and define.",
       sources: ["local"],
       isPhrase: false,
+      showHarakat,
     };
   }
 
@@ -144,61 +217,77 @@ export async function lookupSelection(raw: string): Promise<LookupResult> {
   const single = isLikelySingleWord(query);
   const local = single ? lookupLocal(query) : null;
 
-  let harakat = local?.harakat || "";
+  let harakat = "";
   let definitionAr = local?.definitionAr || "";
   let definitionEn = local?.definitionEn || "";
   let pos = local?.pos;
   if (local) sources.push("قاموس مُبِين");
 
-  if (single && (!harakat || !definitionAr)) {
+  if (showHarakat) {
+    harakat = local?.harakat || "";
+    if (single && (!harakat || !definitionAr)) {
+      const wiki = await wiktionaryHarakatAndDef(query);
+      if (wiki) {
+        sources.push("ويكاموس");
+        if (!harakat && wiki.harakat) harakat = wiki.harakat;
+        if (!definitionAr && wiki.definitionAr) definitionAr = wiki.definitionAr;
+      }
+    }
+
+    if (!harakat) {
+      if (single) {
+        harakat = heuristicHarakat(query);
+        sources.push("تقدير تشكيلي");
+      } else {
+        const words = tokenizeArabicWords(query);
+        harakat = words
+          .map((w) => lookupLocal(w)?.harakat || heuristicHarakat(w))
+          .join(" ");
+        sources.push("تشكيل الكلمات");
+      }
+    }
+  } else if (single && !definitionAr) {
     const wiki = await wiktionaryHarakatAndDef(query);
-    if (wiki) {
+    if (wiki?.definitionAr) {
+      definitionAr = wiki.definitionAr;
       sources.push("ويكاموس");
-      if (!harakat && wiki.harakat) harakat = wiki.harakat;
-      if (!definitionAr && wiki.definitionAr) definitionAr = wiki.definitionAr;
     }
   }
 
-  if (!harakat) {
-    if (single) {
-      harakat = heuristicHarakat(query);
-      sources.push("تقدير تشكيلي");
-    } else {
-      const words = tokenizeArabicWords(query);
-      harakat = words
-        .map((w) => lookupLocal(w)?.harakat || heuristicHarakat(w))
-        .join(" ");
-      sources.push("تشكيل الكلمات");
-    }
-  }
-
-  let translation = local?.definitionEn?.split(".")[0] || "";
-  if (!single || !translation || translation.length < 2) {
-    const remote = await translateMyMemory(query);
-    if (remote) {
-      translation = remote;
-      sources.push("MyMemory");
-    }
-  } else if (local) {
+  let translation = "";
+  if (local?.definitionEn && isUsableEnglish(local.definitionEn)) {
     translation = local.definitionEn;
   }
 
+  if (!translation || !single) {
+    const remote = await translateToEnglish(query);
+    if (remote.translation) {
+      translation = remote.translation;
+      if (remote.source) sources.push(remote.source);
+    }
+  }
+
   if (!translation) {
-    translation = single
-      ? "Translation unavailable offline — try again online."
-      : "تعذّرت الترجمة الآن. حاول مجدداً عند توفر الشبكة.";
+    const phrase = localPhraseTranslation(query);
+    if (phrase) {
+      translation = phrase;
+      sources.push("قاموس مُبِين");
+    }
+  }
+
+  if (!translation || !isUsableEnglish(translation)) {
+    translation = "English translation unavailable — try another selection.";
     sources.push("offline");
   }
 
   if (!definitionAr) {
     definitionAr = single
-      ? "لا يوجد تعريف محلي بعد. الترجمة أعلاه قد تكفي للفهم السريع."
-      : "هذه جملة أو عبارة. راجع الترجمة الإنجليزية، والتشكيل التقريبي لكل كلمة.";
+      ? "لا يوجد تعريف محلي بعد. راجع الترجمة الإنجليزية أعلاه."
+      : "هذه جملة أو عبارة. راجع الترجمة الإنجليزية للتوضيح.";
   }
-  if (!definitionEn && single && local) {
-    definitionEn = local.definitionEn;
-  } else if (!definitionEn) {
-    definitionEn = translation;
+
+  if (!definitionEn || !isUsableEnglish(definitionEn)) {
+    definitionEn = isUsableEnglish(translation) ? translation : "";
   }
 
   return {
@@ -210,5 +299,6 @@ export async function lookupSelection(raw: string): Promise<LookupResult> {
     pos,
     sources: [...new Set(sources)],
     isPhrase: !single,
+    showHarakat,
   };
 }

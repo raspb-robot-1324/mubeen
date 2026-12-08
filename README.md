@@ -1,13 +1,14 @@
 # مُبِين (Mubeen)
 
-Arabic news reader with highlight-to-learn: select any word or sentence for **translation**, **definition**, and **harakat** (تشكيل). Built as a free, installable web app with an iPhone-friendly UI.
+Arabic news + short stories reader with highlight-to-learn: select any word or sentence for **translation** and **definition**. News also shows **harakat** (تشكيل). Stories use the same highlight flow without harakat. Free to use.
 
 ## Features
 
-- Arabic news feed from public RSS sources (BBC Arabic, France 24, Al Jazeera) plus sample articles for learning
-- Highlight Arabic text → bottom sheet with vocalized form, English translation, and definition
-- Free stack: MyMemory translation, Wiktionary when available, local MSA dictionary fallback
-- RTL interface; on iPhone open in Safari → Share → Add to Home Screen
+- Arabic news from public RSS (BBC Arabic, France 24, Al Jazeera) plus sample articles
+- Category filters: سياسة، اقتصاد، تقنية، رياضة، ثقافة، تعليم، بيئة، صحة…
+- Stories sections: قصص قصيرة، حكايات، من الحياة (highlight translate/define, no harakat)
+- English translation with rejection of Arabic-only false results
+- RTL iPhone-friendly UI; Safari → Share → Add to Home Screen
 
 ## Run locally
 
@@ -20,6 +21,5 @@ Open `http://127.0.0.1:3456`.
 
 ## Notes
 
-- Live RSS depends on upstream feed availability; sample articles always work.
-- Heuristic harakat is labeled as educational when dictionary/Wiktionary has no vocalized form.
+- Live RSS depends on upstream feed availability; sample articles and stories always work.
 - No accounts and no paid APIs required.

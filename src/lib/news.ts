@@ -1,4 +1,5 @@
 import Parser from "rss-parser";
+import { classifyCategory } from "./categories";
 import { SAMPLE_ARTICLES, type NewsArticle } from "./sample-articles";
 
 export type { NewsArticle };
@@ -68,11 +69,13 @@ async function fetchFeed(
     const content = stripHtml(
       String(item.content || item["content:encoded"] || item.summary || raw),
     );
+    const title = stripHtml(String(item.title || "بدون عنوان"));
+    const body = content.length > 80 ? content : summary;
     return {
       id: hashId(`${source.id}:${item.link || item.guid || item.title}`),
-      title: stripHtml(String(item.title || "بدون عنوان")),
+      title,
       summary,
-      content: content.length > 80 ? content : summary,
+      content: body,
       source: source.name,
       sourceId: source.id,
       publishedAt: item.isoDate || item.pubDate || new Date().toISOString(),
@@ -80,7 +83,8 @@ async function fetchFeed(
       imageUrl:
         item.enclosure?.url ||
         (item as { itunes?: { image?: string } }).itunes?.image,
-      category: source.category,
+      category: classifyCategory(title, summary, source.category),
+      showHarakat: true,
     } satisfies NewsArticle;
   });
 }

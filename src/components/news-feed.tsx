@@ -1,11 +1,18 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { Newspaper, RefreshCw, Sparkles, WifiOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNews } from "@/hooks/use-news";
+import {
+  NEWS_FILTERS,
+  matchesNewsFilter,
+  type NewsFilterId,
+} from "@/lib/categories";
 import type { NewsArticle } from "@/lib/news";
+import { cn } from "@/lib/utils";
 
 function formatTime(iso: string) {
   try {
@@ -27,10 +34,26 @@ type Props = {
 export function NewsFeed({ onOpen }: Props) {
   const { articles, liveCount, sourcesFailed, loading, error, refresh } =
     useNews();
+  const [filter, setFilter] = useState<NewsFilterId>("all");
+
+  const filtered = useMemo(
+    () => articles.filter((a) => matchesNewsFilter(a.category, filter)),
+    [articles, filter],
+  );
+
+  const available = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const a of articles) {
+      counts.set(a.category, (counts.get(a.category) || 0) + 1);
+    }
+    return NEWS_FILTERS.filter(
+      (f) => f.id === "all" || (counts.get(f.id) || 0) > 0,
+    );
+  }, [articles]);
 
   return (
     <div className="mx-auto w-full max-w-lg px-4 pb-28 pt-2">
-      <header className="mb-6 space-y-3">
+      <header className="mb-5 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-medium tracking-[0.2em] text-[var(--accent-gold)]">
@@ -69,6 +92,29 @@ export function NewsFeed({ onOpen }: Props) {
         </div>
       </header>
 
+      <div className="-mx-4 mb-4 overflow-x-auto px-4 pb-1">
+        <div className="flex w-max gap-2">
+          {available.map((item) => {
+            const active = filter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilter(item.id)}
+                className={cn(
+                  "rounded-full px-3 py-1.5 text-xs font-medium transition",
+                  active
+                    ? "bg-[var(--accent-gold)] text-[var(--ink)]"
+                    : "bg-[var(--paper)]/12 text-[var(--paper)]/80 hover:bg-[var(--paper)]/18",
+                )}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {error && (
         <div className="mb-4 flex items-start gap-3 rounded-2xl bg-[var(--paper)] px-4 py-3 text-sm text-[var(--ink)]">
           <WifiOff className="mt-0.5 size-4 shrink-0" />
@@ -97,13 +143,19 @@ export function NewsFeed({ onOpen }: Props) {
             >
               <Skeleton className="mb-3 h-3 w-20" />
               <Skeleton className="mb-2 h-5 w-full" />
-              <Skeleton className="h-5 w-4/5" />
+              <Skeleton className="h-5 w-[80%]" />
               <Skeleton className="mt-3 h-12 w-full" />
             </div>
           ))}
 
+        {!loading && filtered.length === 0 && (
+          <div className="rounded-3xl bg-[var(--paper)] px-4 py-8 text-center text-sm text-[var(--ink)]/70">
+            لا توجد أخبار في هذا القسم حالياً. جرّب تصفية أخرى.
+          </div>
+        )}
+
         {!loading &&
-          articles.map((article, index) => (
+          filtered.map((article, index) => (
             <button
               key={article.id}
               type="button"

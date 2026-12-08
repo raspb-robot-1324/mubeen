@@ -7,7 +7,10 @@ export async function POST(request: NextRequest) {
   if (blocked) return blocked;
 
   try {
-    const body = (await request.json()) as { text?: string };
+    const body = (await request.json()) as {
+      text?: string;
+      showHarakat?: boolean;
+    };
     const text = typeof body.text === "string" ? body.text : "";
     if (!text.trim()) {
       return NextResponse.json({ error: "النص فارغ" }, { status: 400 });
@@ -18,7 +21,9 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    const result = await lookupSelection(text);
+    const result = await lookupSelection(text, {
+      showHarakat: body.showHarakat !== false,
+    });
     return NextResponse.json(result);
   } catch {
     return NextResponse.json({ error: "فشل التحليل" }, { status: 500 });

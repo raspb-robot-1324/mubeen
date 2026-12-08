@@ -38,7 +38,11 @@ export function ArticleView({ article, onBack }: Props) {
         {article.source} · {article.category}
       </p>
 
-      <SelectableArticle title={article.title} content={article.content} />
+      <SelectableArticle
+        title={article.title}
+        content={article.content}
+        showHarakat={article.showHarakat !== false}
+      />
     </div>
   );
 }

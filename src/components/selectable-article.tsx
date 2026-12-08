@@ -8,9 +8,14 @@ import { hasArabic } from "@/lib/arabic";
 type Props = {
   title: string;
   content: string;
+  showHarakat?: boolean;
 };
 
-export function SelectableArticle({ title, content }: Props) {
+export function SelectableArticle({
+  title,
+  content,
+  showHarakat = true,
+}: Props) {
   const articleRef = useRef<HTMLElement>(null);
   const [selection, setSelection] = useState("");
   const [open, setOpen] = useState(false);
@@ -19,32 +24,35 @@ export function SelectableArticle({ title, content }: Props) {
   const [result, setResult] = useState<LookupResult | null>(null);
   const [hintVisible, setHintVisible] = useState(true);
 
-  const runLookup = useCallback(async (text: string) => {
-    setSelection(text);
-    setOpen(true);
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    try {
-      const res = await fetch("/api/lookup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        throw new Error(data?.error || "فشل الطلب");
+  const runLookup = useCallback(
+    async (text: string) => {
+      setSelection(text);
+      setOpen(true);
+      setLoading(true);
+      setError(null);
+      setResult(null);
+      try {
+        const res = await fetch("/api/lookup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, showHarakat }),
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          throw new Error(data?.error || "فشل الطلب");
+        }
+        const data = (await res.json()) as LookupResult;
+        setResult(data);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "حدث خطأ");
+      } finally {
+        setLoading(false);
       }
-      const data = (await res.json()) as LookupResult;
-      setResult(data);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "حدث خطأ");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [showHarakat],
+  );
 
   useEffect(() => {
     const el = articleRef.current;
@@ -82,7 +90,9 @@ export function SelectableArticle({ title, content }: Props) {
 
         {hintVisible && (
           <p className="mb-6 rounded-2xl border border-dashed border-[var(--accent-teal)]/35 bg-[var(--accent-teal)]/8 px-4 py-3 text-sm leading-7 text-[var(--ink)]/80 animate-pulse">
-            ظلّل كلمة أو جملة عربية لترى التشكيل والترجمة والتعريف فوراً.
+            {showHarakat
+              ? "ظلّل كلمة أو جملة عربية لترى التشكيل والترجمة والتعريف فوراً."
+              : "ظلّل كلمة أو جملة عربية لترى الترجمة والتعريف فوراً."}
           </p>
         )}
 
@@ -102,6 +112,7 @@ export function SelectableArticle({ title, content }: Props) {
         result={result}
         loading={loading}
         error={error}
+        showHarakat={showHarakat}
       />
     </>
   );
