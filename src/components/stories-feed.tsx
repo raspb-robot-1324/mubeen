@@ -27,7 +27,7 @@ function toArticle(story: StoryItem): NewsArticle {
     publishedAt: new Date().toISOString(),
     category: story.sectionLabel,
     isSample: true,
-    showHarakat: false,
+    showHarakat: true,
   };
 }
 
@@ -52,11 +52,11 @@ export function StoriesFeed({ onOpen }: Props) {
           قصص ونصوص
         </h1>
         <p className="max-w-[20rem] text-sm leading-6 text-[var(--paper)]/70">
-          أقسام للقراءة القصيرة بنفس آلية التظليل والترجمة والتعريف — بلا تشكيل.
+          أقسام للقراءة القصيرة بنفس آلية التظليل: ترجمة وتعريف وتشكيل.
         </p>
         <Badge className="bg-[var(--accent-teal)] text-[var(--paper)] hover:bg-[var(--accent-teal)]">
           <BookOpen className="size-3" />
-          بدون حركات
+          تظليل للترجمة والتشكيل
         </Badge>
       </header>
 

@@ -1,12 +1,12 @@
 # مُبِين (Mubeen)
 
-Arabic news + short stories reader with highlight-to-learn: select any word or sentence for **translation** and **definition**. News also shows **harakat** (تشكيل). Stories use the same highlight flow without harakat. Free to use.
+Arabic news + short stories reader with highlight-to-learn: select any word or sentence for **translation**, **definition**, and **harakat** (تشكيل). Free to use.
 
 ## Features
 
 - Arabic news from public RSS (BBC Arabic, France 24, Al Jazeera) plus sample articles
 - Category filters: سياسة، اقتصاد، تقنية، رياضة، ثقافة، تعليم، بيئة، صحة…
-- Stories sections: قصص قصيرة، حكايات، من الحياة (highlight translate/define, no harakat)
+- Stories sections: قصص قصيرة، حكايات، من الحياة (same highlight translate/define/harakat flow)
 - English translation with rejection of Arabic-only false results
 - RTL iPhone-friendly UI; Safari → Share → Add to Home Screen
 
