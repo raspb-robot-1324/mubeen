@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Native ONNX runtime + ichkil must stay on the server.
+  serverExternalPackages: ["ichkil", "onnxruntime-node"],
   turbopack: {
     rules: {
       "*.css": {

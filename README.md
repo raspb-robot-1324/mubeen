@@ -8,6 +8,7 @@ Arabic news + short stories reader with highlight-to-learn: select any word or s
 - Category filters: سياسة، اقتصاد، تقنية، رياضة، ثقافة، تعليم، بيئة، صحة…
 - Stories sections: قصص قصيرة، حكايات، من الحياة (same highlight translate/define/harakat flow)
 - English translation with rejection of Arabic-only false results
+- High-quality free tashkeel via the offline `ichkil` ONNX model (downloads once, then local)
 - RTL iPhone-friendly UI; Safari → Share → Add to Home Screen
 
 ## Run locally
@@ -18,6 +19,8 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:3456`.
+
+The first تشكيل request downloads a ~22 MB model from Hugging Face and caches it; later lookups stay offline.
 
 ## Notes
 

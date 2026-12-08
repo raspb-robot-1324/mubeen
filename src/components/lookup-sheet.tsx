@@ -84,10 +84,14 @@ export function LookupSheet({
                     >
                       {result.harakat?.trim() || selection}
                     </p>
-                    {(result.sources.includes("تقدير تشكيلي") ||
-                      result.sources.includes("تشكيل الكلمات")) && (
+                    {result.sources.includes("تشكيل عصبي") ? (
                       <p className="mt-2 text-xs text-muted-foreground">
-                        التشكيل تقديري تعليمي — راجع القاموس عند الشك.
+                        تشكيل آلي بنموذج مجاني يعمل محلياً بعد التحميل الأول.
+                      </p>
+                    ) : (result.sources.includes("تقدير تشكيلي") ||
+                        result.sources.includes("تشكيل الكلمات")) && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        التشكيل تقديري احتياطي — جودة أقل من النموذج العصبي.
                       </p>
                     )}
                   </section>

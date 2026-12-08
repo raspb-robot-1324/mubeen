@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { getNewsFeed } from "@/lib/news";
+import { warmTashkeel } from "@/lib/tashkeel";
 
 export async function GET() {
   try {
+    // Warm the free neural diacritizer in the background (first download ~22MB).
+    void warmTashkeel();
     const feed = await getNewsFeed();
     return NextResponse.json(feed, {
       headers: {

@@ -5,6 +5,7 @@ import {
   tokenizeArabicWords,
 } from "./arabic";
 import { lookupLocal, type DictionaryEntry } from "./dictionary";
+import { diacritizeArabic, hasHarakatMarks } from "./tashkeel";
 
 export type LookupResult = {
   query: string;
@@ -224,17 +225,29 @@ export async function lookupSelection(
   if (local) sources.push("قاموس مُبِين");
 
   if (showHarakat) {
-    harakat = local?.harakat || "";
-    if (single && (!harakat || !definitionAr)) {
+    // Primary: neural diacritizer (free, offline after first download).
+    const neural = await diacritizeArabic(query);
+    if (neural) {
+      harakat = neural.harakat;
+      sources.push("تشكيل عصبي");
+    }
+
+    // Secondary: curated dictionary / Wiktionary if model missed marks.
+    if (!hasHarakatMarks(harakat) && local?.harakat) {
+      harakat = local.harakat;
+      sources.push("قاموس مُبِين");
+    }
+
+    if (single && !definitionAr) {
       const wiki = await wiktionaryHarakatAndDef(query);
       if (wiki) {
         sources.push("ويكاموس");
-        if (!harakat && wiki.harakat) harakat = wiki.harakat;
+        if (!hasHarakatMarks(harakat) && wiki.harakat) harakat = wiki.harakat;
         if (!definitionAr && wiki.definitionAr) definitionAr = wiki.definitionAr;
       }
     }
 
-    if (!harakat) {
+    if (!hasHarakatMarks(harakat)) {
       if (single) {
         harakat = heuristicHarakat(query);
         sources.push("تقدير تشكيلي");
@@ -293,18 +306,9 @@ export async function lookupSelection(
     definitionEn = isUsableEnglish(translation) ? translation : "";
   }
 
-  // Final guarantee: news/learn lookups always return a vocalized string.
+  // Final guarantee: always return something when shakl is requested.
   if (showHarakat && !harakat.trim()) {
-    if (single) {
-      harakat = heuristicHarakat(query);
-      sources.push("تقدير تشكيلي");
-    } else {
-      const words = tokenizeArabicWords(query);
-      harakat =
-        words.map((w) => lookupLocal(w)?.harakat || heuristicHarakat(w)).join(" ") ||
-        query;
-      sources.push("تشكيل الكلمات");
-    }
+    harakat = query;
   }
 
   return {
