@@ -34,9 +34,12 @@ export const NEWS_SOURCES = [
 ] as const;
 
 function hashId(input: string): string {
-  let h = 0;
-  for (let i = 0; i < input.length; i++) h = (h * 31 + input.charCodeAt(i)) | 0;
-  return `rss-${Math.abs(h)}`;
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `rss-${(h >>> 0).toString(16)}`;
 }
 
 function stripHtml(html: string): string {

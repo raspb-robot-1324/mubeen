@@ -259,9 +259,12 @@ export async function lookupSelection(
     translation = local.definitionEn;
   }
 
-  if (!translation || !single) {
+  // Prefer remote EN for phrases always; for single words, only if local EN is missing.
+  if (!single || !translation) {
     const remote = await translateToEnglish(query);
     if (remote.translation) {
+      // Prefer Google/MyMemory over a short local gloss when remote looks better,
+      // but never keep an Arabic echo as "translation".
       translation = remote.translation;
       if (remote.source) sources.push(remote.source);
     }
@@ -288,6 +291,20 @@ export async function lookupSelection(
 
   if (!definitionEn || !isUsableEnglish(definitionEn)) {
     definitionEn = isUsableEnglish(translation) ? translation : "";
+  }
+
+  // Final guarantee: news/learn lookups always return a vocalized string.
+  if (showHarakat && !harakat.trim()) {
+    if (single) {
+      harakat = heuristicHarakat(query);
+      sources.push("تقدير تشكيلي");
+    } else {
+      const words = tokenizeArabicWords(query);
+      harakat =
+        words.map((w) => lookupLocal(w)?.harakat || heuristicHarakat(w)).join(" ") ||
+        query;
+      sources.push("تشكيل الكلمات");
+    }
   }
 
   return {

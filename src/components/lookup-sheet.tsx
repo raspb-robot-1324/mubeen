@@ -31,13 +31,14 @@ export function LookupSheet({
   error,
   showHarakat = true,
 }: Props) {
-  const withHarakat = result?.showHarakat ?? showHarakat;
+  // Prefer the reader mode (news vs stories). Don't let a stale API flag hide shakl on news.
+  const withHarakat = showHarakat;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="mx-auto max-h-[85vh] max-w-lg rounded-t-3xl border-border/60 bg-[var(--paper)] px-5 pb-8 pt-3 text-right"
+        className="mx-auto max-h-[85vh] max-w-lg overflow-y-auto rounded-t-3xl border-border/60 bg-[var(--paper)] px-5 pb-8 pt-3 text-right"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" />
         <SheetHeader className="gap-1 text-right">
@@ -67,19 +68,24 @@ export function LookupSheet({
 
           {result && !loading && (
             <>
-              {withHarakat && result.harakat && (
+              {withHarakat && (
                 <>
                   <section className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <Badge variant="secondary" className="font-normal">
-                        بالحركات
+                        التشكيل
                       </Badge>
                       <Sparkles className="size-4 text-[var(--accent-gold)]" />
                     </div>
-                    <p className="rounded-2xl bg-[var(--ink)] px-4 py-4 text-center font-[family-name:var(--font-naskh)] text-2xl leading-loose text-[var(--paper)] tracking-wide">
-                      {result.harakat}
+                    <p
+                      dir="rtl"
+                      lang="ar"
+                      className="rounded-2xl bg-[var(--ink)] px-4 py-5 text-center font-[family-name:var(--font-naskh)] text-[1.75rem] leading-[2.1] text-[var(--paper)] [letter-spacing:0] [font-feature-settings:'liga'_1]"
+                    >
+                      {result.harakat?.trim() || selection}
                     </p>
-                    {result.sources.includes("تقدير تشكيلي") && (
+                    {(result.sources.includes("تقدير تشكيلي") ||
+                      result.sources.includes("تشكيل الكلمات")) && (
                       <p className="mt-2 text-xs text-muted-foreground">
                         التشكيل تقديري تعليمي — راجع القاموس عند الشك.
                       </p>

@@ -35,7 +35,11 @@ export function SelectableArticle({
         const res = await fetch("/api/lookup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, showHarakat }),
+          body: JSON.stringify({
+          text,
+          // Always send an explicit boolean so the API never misreads omission.
+          showHarakat: showHarakat !== false,
+        }),
         });
         if (!res.ok) {
           const data = (await res.json().catch(() => null)) as {
