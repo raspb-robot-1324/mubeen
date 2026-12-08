@@ -21,6 +21,13 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    // Warm neural tashkeel only when a lookup needs it (keeps /api/news free of ichkil).
+    if (body.showHarakat !== false) {
+      const { warmTashkeel } = await import("@/lib/tashkeel");
+      void warmTashkeel();
+    }
+
     const result = await lookupSelection(text, {
       showHarakat: body.showHarakat !== false,
     });

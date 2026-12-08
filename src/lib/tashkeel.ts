@@ -1,20 +1,51 @@
 import "server-only";
 
-import { Diacritizer } from "ichkil";
+import { createRequire } from "node:module";
 import { hasArabic } from "./arabic";
 
-type DiacritizerInstance = Awaited<ReturnType<typeof Diacritizer.create>>;
+type DiacritizerClass = {
+  create: (options?: {
+    cacheDir?: string;
+    numThreads?: number;
+  }) => Promise<{
+    diacritize: (text: string) => Promise<string>;
+  }>;
+};
+
+type DiacritizerInstance = Awaited<ReturnType<DiacritizerClass["create"]>>;
+
+const nodeRequire = createRequire(process.cwd() + "/package.json");
 
 let diacritizerPromise: Promise<DiacritizerInstance> | null = null;
+let loadError: string | null = null;
 
-function getDiacritizer(): Promise<DiacritizerInstance> {
+function loadDiacritizerClass(): DiacritizerClass | null {
+  try {
+    // Runtime require so Turbopack/Webpack do not try to bundle native ONNX bindings.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = nodeRequire("ichkil") as {
+      Diacritizer?: DiacritizerClass;
+      default?: { Diacritizer?: DiacritizerClass };
+    };
+    return mod.Diacritizer || mod.default?.Diacritizer || null;
+  } catch (err) {
+    loadError = err instanceof Error ? err.message : String(err);
+    console.error("[tashkeel] failed to load ichkil:", loadError);
+    return null;
+  }
+}
+
+function getDiacritizer(): Promise<DiacritizerInstance> | null {
+  if (loadError) return null;
   if (!diacritizerPromise) {
+    const Diacritizer = loadDiacritizerClass();
+    if (!Diacritizer) return null;
     diacritizerPromise = Diacritizer.create({
-      // Keep model under the project so deploys/restarts stay warm when possible.
       cacheDir: process.env.ICHKIL_CACHE_DIR || undefined,
       numThreads: 1,
     }).catch((err) => {
       diacritizerPromise = null;
+      loadError = err instanceof Error ? err.message : String(err);
       throw err;
     });
   }
@@ -37,7 +68,9 @@ export async function diacritizeArabic(
   if (!input || !hasArabic(input)) return null;
 
   try {
-    const d = await getDiacritizer();
+    const pending = getDiacritizer();
+    if (!pending) return null;
+    const d = await pending;
     const harakat = (await d.diacritize(input)).trim();
     if (!harakat || !hasHarakatMarks(harakat)) return null;
     return { harakat, source: "ichkil" };
@@ -47,7 +80,7 @@ export async function diacritizeArabic(
   }
 }
 
-/** Warm the model so the first user lookup is faster. */
+/** Warm the model so the first user lookup is faster. Safe no-op on failure. */
 export async function warmTashkeel(): Promise<void> {
   try {
     await diacritizeArabic("مرحبا");
